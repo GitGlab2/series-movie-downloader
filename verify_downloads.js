@@ -27,20 +27,35 @@ function walkBoxes(buf, start, end, depth, out) {
   }
 }
 
+function topBoxes(fd, fileSize) {
+  const out = [];
+  let pos = 0;
+  while (pos + 8 <= fileSize) {
+    const buf = Buffer.alloc(16);
+    const n = fs.readSync(fd, buf, 0, 16, pos);
+    if (n < 8) break;
+    let size = buf.readUInt32BE(0);
+    const type = buf.toString('latin1', 4, 8);
+    let header = 8;
+    if (size === 1) { size = Number(buf.readBigUInt64BE(8)); header = 16; }
+    if (size === 0) size = fileSize - pos;
+    if (size < header) break;
+    out.push({ type, pos, size, header, depth: 0 });
+    pos += size;
+  }
+  return out;
+}
+
 function analyze(file) {
   const fd = fs.openSync(file, 'r');
   const fileSize = fs.fstatSync(fd).size;
-  const head = Buffer.alloc(Math.min(fileSize, 4 * 1024 * 1024));
-  fs.readSync(fd, head, 0, head.length, 0);
-  const top = [];
-  walkBoxes(head, 0, head.length, 0, top);
-  // find moov (usually at start here)
-  const moovTop = top.find((b) => b.type === 'moov' && b.depth === 0);
+  const top = topBoxes(fd, fileSize);
+  const moovTop = top.find((b) => b.type === 'moov');
   let duration = 0;
   let stszTotal = 0;
   let mdhdDur = 0;
   let mdatSize = 0;
-  const mdatTop = top.find((b) => b.type === 'mdat' && b.depth === 0);
+  const mdatTop = top.find((b) => b.type === 'mdat');
   if (mdatTop) mdatSize = mdatTop.size;
   if (moovTop) {
     const mbuf = Buffer.alloc(moovTop.size);
