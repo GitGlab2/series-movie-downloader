@@ -20,13 +20,16 @@ node G:\series-movie-downloader\auto_download.js "<link>"
 ## 1) Output location and naming (mandatory)
 
 - Root: `C:\Users\Islam\Desktop\`
-- One folder per series/movie, named exactly after the content, e.g.
-  - `C:\Users\Islam\Desktop\ميدتيرم\`
-  - `C:\Users\Islam\Desktop\220 يوم\`
-  - `C:\Users\Islam\Desktop\كتالوج\`
-- Do **not** nest under `New folder\downloads` or any generic name; the folder itself is the distinctive name.
-- Files: `{Title} - S01E{NN}.mp4` for series, `{Title}.mp4` for movies.
+- **One folder only** per download batch, directly on the Desktop, named after the content:
+  - one series → `C:\Users\Islam\Desktop\{Title}\` (e.g. `ميدتيرم`)
+  - several series in one request → a single folder holding all of them, e.g.
+    `C:\Users\Islam\Desktop\مسلسلات\`
+- All episode files go **directly inside that one folder** (no per-series sub-folders, no
+  `New folder\downloads` nesting, nothing scattered on the Desktop).
+- Files: `{Title} - S01E{NN}.mp4` for series, `{Title}.mp4` for movies — the series name inside the
+  filename keeps a shared folder unambiguous.
 - Sanitize only illegal Windows characters (`\ / : * ? " < > |`), never the Arabic title.
+- `multi_downloader.js` uses `FLAT=1` (via `auto_download.js`) to write everything into that folder.
 
 ## 2) Parallelism (mandatory)
 

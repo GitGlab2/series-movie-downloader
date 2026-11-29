@@ -21,6 +21,7 @@ const STATUS_FILE = path.join(BASE, process.env.FETCHER_STATUS || 'fetcher_statu
 const RESULTS_FILE = path.join(BASE, process.env.RESULTS_FILE || 'multi_results.json');
 const RAW_WORKERS = parseInt(process.env.DL_WORKERS || '0', 10);
 const WORKERS = RAW_WORKERS > 0 ? RAW_WORKERS : Number.MAX_SAFE_INTEGER; // 0 = all at once
+const FLAT = process.env.FLAT === '1'; // all files directly in BASE (one folder)
 const LINK_TTL = 6 * 60 * 60 * 1000;
 
 function log(...a) { console.log(new Date().toISOString().slice(11, 19), ...a); }
@@ -131,7 +132,7 @@ function runCurl(args) {
 }
 
 async function downloadOne(t) {
-  const dir = path.join(BASE, safeName(t.series));
+  const dir = FLAT ? BASE : path.join(BASE, safeName(t.series));
   fs.mkdirSync(dir, { recursive: true });
   const dest = t.movie
     ? path.join(dir, `${safeName(t.series)}.mp4`)
@@ -187,6 +188,7 @@ async function downloadOne(t) {
   const results = [];
   let lastProgressLog = Date.now();
   let lastActivity = Date.now();
+  let lastCacheMtime = 0;
 
   const pick = () => {
     const cache = readCache();
@@ -219,6 +221,10 @@ async function downloadOne(t) {
   };
 
   for (;;) {
+    try {
+      const cm = fs.statSync(CACHE_FILE).mtimeMs;
+      if (cm !== lastCacheMtime) { lastCacheMtime = cm; lastActivity = Date.now(); }
+    } catch (e) { /* cache not written yet */ }
     pick();
     if (Date.now() - lastProgressLog > 60000) {
       lastProgressLog = Date.now();
@@ -226,7 +232,7 @@ async function downloadOne(t) {
       for (const v of state.values()) counts[v.status] = (counts[v.status] || 0) + 1;
       const bytes = [...running.keys()].reduce((sum, k) => {
         const t = tasks.find((x) => `${x.series}|${x.ep}` === k);
-        const dir = path.join(BASE, safeName(t.series));
+        const dir = FLAT ? BASE : path.join(BASE, safeName(t.series));
         const base = t.movie ? `${safeName(t.series)}.mp4` : `${safeName(t.series)} - S01E${String(t.ep).padStart(2, '0')}.mp4`;
         const p = path.join(dir, base + '.part');
         try { return sum + fs.statSync(p).size; } catch (e) { return sum; }
@@ -244,7 +250,7 @@ async function downloadOne(t) {
         return state.get(k).status === 'pending' && cache[k] && cache[k].link;
       });
       if (status && status.done && !haveLink) break;
-      if (!haveLink && Date.now() - lastActivity > 240000) {
+      if (!haveLink && Date.now() - lastActivity > 600000) {
         log('no links available and fetcher idle -> stopping');
         break;
       }

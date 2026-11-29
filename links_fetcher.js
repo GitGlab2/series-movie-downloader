@@ -23,7 +23,7 @@ const CACHE_FILE = path.join(BASE, process.env.LINKS_CACHE || 'links_multi.json'
 const STATUS_FILE = path.join(BASE, process.env.FETCHER_STATUS || 'fetcher_status.json');
 const LINK_TTL = 6 * 60 * 60 * 1000;
 
-function sleep(ms) { const s = Date.now(); while (Date.now() - s < ms) {} }
+function sleep(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); }
 function log(...a) { console.log(new Date().toISOString().slice(11, 19), ...a); }
 
 let EDGE_IP = null;
@@ -78,7 +78,9 @@ function tryMode(code, mode, attempts) {
       const html = vsFetch(`/d/${code}_${mode}`, referer);
       const hash = (html.match(/name="hash"\s*value="([^"]+)"/) || [])[1];
       if (!hash) {
-        if (mode === 'o') return { status: 'unavailable', reason: `no hash (${html.length}b)` };
+        if (/No such file/i.test(html)) return { status: 'nofile' };
+        if (/This version is not available/i.test(html)) return { status: 'unavailable' };
+        // transient page (throttle) -> retry
         sleep(wait); wait = Math.min(wait + 4000, 20000); continue;
       }
       const data = `op=download_orig&id=${code}&mode=${mode}&hash=${encodeURIComponent(hash)}`;
@@ -87,7 +89,7 @@ function tryMode(code, mode, attempts) {
       if (post.includes('Security error')) { sleep(wait); wait = Math.min(wait + 4000, 20000); continue; }
       const link = (post.match(/href="(https:\/\/[^"]+\.(?:mp4|mkv)[^"]*)"/i) || [])[1];
       if (!link) {
-        if (mode === 'o') return { status: 'unavailable', reason: `no link (${post.length}b)` };
+        if (/No such file/i.test(post)) return { status: 'nofile' };
         sleep(wait); wait = Math.min(wait + 4000, 20000); continue;
       }
       return { status: 'ok', link: link.replace(/&amp;/g, '&') };
@@ -96,18 +98,45 @@ function tryMode(code, mode, attempts) {
   return { status: 'ratelimited' };
 }
 function acquireLink(code) {
+  let transient = false;
   for (const mode of ['o', 'n', 'l']) {
-    if (mode === 'o') {
-      const r = tryMode(code, mode, 2);
-      if (r.status === 'ok') return { link: r.link, mode };
-      continue; // Original is missing on these mirrors
-    }
-    let r = tryMode(code, mode, 6);
+    const r = tryMode(code, mode, mode === 'o' ? 1 : 2);
     if (r.status === 'ok') return { link: r.link, mode };
-    r = tryMode(code, mode, 4);
-    if (r.status === 'ok') return { link: r.link, mode };
+    if (r.status === 'nofile') return { error: 'file deleted on vidspeed' };
+    if (r.status === 'ratelimited') transient = true;
   }
-  return { error: 'rate limited on all modes' };
+  if (transient) {
+    for (const mode of ['n', 'l']) {
+      const r = tryMode(code, mode, 5);
+      if (r.status === 'ok') return { link: r.link, mode };
+      if (r.status === 'nofile') return { error: 'file deleted on vidspeed' };
+    }
+    return { error: 'rate limited' };
+  }
+  return { error: 'not stored on vidspeed' };
+}
+
+// ---------- mirror fallback (yam) ----------
+const yamCache = new Map();
+function yamSearch(title) {
+  if (yamCache.has(title)) return yamCache.get(title);
+  let list = [];
+  try {
+    const html = curlText(`https://yam.ahwaktv.net/search.php?keywords=${encodeURIComponent(title)}`);
+    list = [...html.matchAll(/<a\b[^>]*href=["'][^"']*(?:watch|play)\.php\?vid=([A-Za-z0-9]+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
+      .map((m) => ({
+        vid: m[1],
+        text: m[2].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(),
+      }))
+      .filter((x) => x.text.includes(title));
+  } catch (e) { /* ignore */ }
+  yamCache.set(title, list);
+  return list;
+}
+function yamVidFor(title, ep) {
+  const list = yamSearch(title);
+  const hit = list.find((x) => new RegExp(`الحلقة\\s*${ep}(\\D|$)`).test(x.text));
+  return hit ? hit.vid : null;
 }
 
 function readCache() {
@@ -147,19 +176,39 @@ function writeStatus(s) {
       const key = `${t.series}|${t.ep}`;
       if (blacklist[key]) continue;
       const tag = `[${t.series} E${String(t.ep).padStart(2, '0')}]`;
-      try {
-        const html = fetchPage(pageUrl(t));
-        const meta = extractEpNum(html);
-        if (meta.num && meta.num !== t.ep) log(tag, `WARNING page says episode ${meta.num}`);
+      const PERMANENT = /deleted on vidspeed|not stored on vidspeed|no vidspeed code/;
+      const tryPage = (url) => {
+        const html = fetchPage(url);
         const code = extractCode(html);
-        if (!code) { log(tag, 'NO vidspeed code'); blacklist[key] = true; continue; }
-        const r = acquireLink(code);
+        if (!code) return { error: 'no vidspeed code' };
+        return acquireLink(code);
+      };
+      try {
+        let r;
+        try { r = tryPage(pageUrl(t)); }
+        catch (e) { r = { error: 'page error: ' + String(e.message).slice(0, 80) }; }
+
+        if (!r.link && t.source !== 'yam') {
+          const altVid = yamVidFor(t.series, t.ep);
+          if (altVid) {
+            log(tag, `primary failed (${r.error}) -> yam mirror ${altVid}`);
+            try {
+              const r2 = tryPage(`https://yam.ahwaktv.net/see.php?vid=${altVid}`);
+              if (r2.link) { r = r2; cache[key + '|alt'] = { vid: altVid }; }
+            } catch (e) { /* keep primary error */ }
+          }
+        }
+
         if (r.link) {
-          cache[key] = { link: r.link, mode: r.mode, code, acquiredAt: Date.now() };
+          cache[key] = { link: r.link, mode: r.mode, acquiredAt: Date.now(), source: cache[key + '|alt'] ? 'yam' : t.source };
           writeCache(cache);
           log(tag, 'link ready (' + r.mode + ')');
+        } else if (PERMANENT.test(r.error)) {
+          cache[key] = { error: r.error };
+          writeCache(cache);
+          log(tag, 'unavailable:', r.error);
         } else {
-          cache[key] = { error: r.error, code };
+          cache[key] = { error: r.error };
           writeCache(cache);
           log(tag, 'failed:', r.error);
           still.push(t);

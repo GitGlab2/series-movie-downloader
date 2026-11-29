@@ -16,7 +16,7 @@ const path = require('path');
 const { execFileSync, spawn } = require('child_process');
 
 const ROOT = __dirname;
-const BASE = process.env.SERIES_DOWNLOADER_HOME || 'C:\\Users\\Islam\\Desktop';
+const DESKTOP = process.env.SERIES_DOWNLOADER_HOME || 'C:\\Users\\Islam\\Desktop';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 function log(...a) { console.log(...a); }
@@ -108,9 +108,13 @@ const queueFile = path.join(ROOT, 'queue_auto.json');
 fs.writeFileSync(queueFile, JSON.stringify({ series }, null, 1), 'utf8');
 
 const slug = series.map((s) => s.title.replace(/[^\p{L}\p{N}]+/gu, '_')).join('_').slice(0, 40) || 'run';
+// one folder on the Desktop for the whole batch; all files go directly inside it
+const batchName = series.length === 1 ? series[0].title : 'مسلسلات';
+const BASE = path.join(DESKTOP, batchName);
 const env = {
   ...process.env,
   SERIES_DOWNLOADER_HOME: BASE,
+  FLAT: '1',
   LINKS_CACHE: `links_${slug}.json`,
   FETCHER_STATUS: `fetcher_${slug}.json`,
   RESULTS_FILE: `results_${slug}.json`,
@@ -118,7 +122,7 @@ const env = {
 };
 
 log(`\n[plan] ${series.length} title(s), ${series.reduce((n, s) => n + s.episodes.length, 0)} file(s)`);
-log(`[plan] output: ${series.map((s) => path.join(BASE, s.title)).join(' , ')}`);
+log(`[plan] output folder: ${BASE}`);
 log('[plan] downloading everything concurrently (no worker cap)\n');
 
 function run(script) {
