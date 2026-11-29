@@ -1,0 +1,102 @@
+{
+  "series": [
+    {
+      "title": "ميدتيرم",
+      "episodes": [
+        { "ep": 1, "source": "cimalight", "vid": "1129c0073" },
+        { "ep": 2, "source": "cimalight", "vid": "cec97dfee" },
+        { "ep": 3, "source": "cimalight", "vid": "c8b7a43d4" },
+        { "ep": 4, "source": "cimalight", "vid": "614bbf1f0" },
+        { "ep": 5, "source": "cimalight", "vid": "d373d0f33" },
+        { "ep": 6, "source": "cimalight", "vid": "74a943b22" },
+        { "ep": 7, "source": "cimalight", "vid": "7a9d1af57" },
+        { "ep": 8, "source": "cimalight", "vid": "d9770e5f2" },
+        { "ep": 9, "source": "cimalight", "vid": "d8ccc1a01" },
+        { "ep": 10, "source": "cimalight", "vid": "61c0442ed" },
+        { "ep": 11, "source": "cimalight", "vid": "f1a6e7e32" },
+        { "ep": 12, "source": "cimalight", "vid": "6d7f5bba4" },
+        { "ep": 13, "source": "cimalight", "vid": "c6a79ed0e" },
+        { "ep": 14, "source": "cimalight", "vid": "57b11fc47" },
+        { "ep": 15, "source": "cimalight", "vid": "505d829e6" },
+        { "ep": 16, "source": "cimalight", "vid": "0ff26268f" },
+        { "ep": 17, "source": "yam", "vid": "ec2e43467" },
+        { "ep": 18, "source": "yam", "vid": "e05d91fbb" },
+        { "ep": 19, "source": "cimalight", "vid": "7837f757e" },
+        { "ep": 20, "source": "cimalight", "vid": "0f2a23b54" },
+        { "ep": 21, "source": "cimalight", "vid": "362afa42d" },
+        { "ep": 22, "source": "cimalight", "vid": "399fd84a4" },
+        { "ep": 23, "source": "cimalight", "vid": "674b78b68" },
+        { "ep": 24, "source": "cimalight", "vid": "407c462d1" },
+        { "ep": 25, "source": "cimalight", "vid": "8880793e4" },
+        { "ep": 26, "source": "cimalight", "vid": "b44a76ad1" },
+        { "ep": 27, "source": "cimalight", "vid": "3e7d316ce" },
+        { "ep": 28, "source": "cimalight", "vid": "8a10cd251" },
+        { "ep": 29, "source": "cimalight", "vid": "b3bbff72a" },
+        { "ep": 30, "source": "cimalight", "vid": "ccf57b68d" }
+      ]
+    },
+    {
+      "title": "كتالوج",
+      "episodes": [
+        { "ep": 1, "source": "yam", "vid": "A245a77ae" },
+        { "ep": 2, "source": "yam", "vid": "27Aaf14ba" },
+        { "ep": 3, "source": "yam", "vid": "D493f402d" },
+        { "ep": 4, "source": "yam", "vid": "2c4e939c0" },
+        { "ep": 5, "source": "yam", "vid": "e5503ae8a" },
+        { "ep": 6, "source": "yam", "vid": "145b89ef2" },
+        { "ep": 7, "source": "yam", "vid": "54bd81d88" },
+        { "ep": 8, "source": "yam", "vid": "b279e542c" }
+      ]
+    },
+    {
+      "title": "ورد وشوكولاتة",
+      "episodes": [
+        { "ep": 1, "source": "cimalight", "vid": "23d197b7a" },
+        { "ep": 2, "source": "cimalight", "vid": "2a99807aa" },
+        { "ep": 3, "source": "cimalight", "vid": "21c40fddc" },
+        { "ep": 4, "source": "cimalight", "vid": "8c5f2a3c7" },
+        { "ep": 5, "source": "cimalight", "vid": "2fb0a6419" },
+        { "ep": 6, "source": "cimalight", "vid": "7d6fa8d63" },
+        { "ep": 7, "source": "cimalight", "vid": "62b506030" },
+        { "ep": 8, "source": "yam", "vid": "19A70a5cf" },
+        { "ep": 9, "source": "yam", "vid": "8D1314de1" },
+        { "ep": 10, "source": "yam", "vid": "B59ef7ee6" }
+      ]
+    },
+    {
+      "title": "220 يوم",
+      "episodes": [
+        { "ep": 1, "source": "yam", "vid": "9078E31b1" },
+        { "ep": 2, "source": "yam", "vid": "4708B1ccc" },
+        { "ep": 3, "source": "yam", "vid": "118B3809c" },
+        { "ep": 4, "source": "yam", "vid": "F940a438c" },
+        { "ep": 5, "source": "yam", "vid": "97C07a136" },
+        { "ep": 6, "source": "yam", "vid": "703A9e52d" },
+        { "ep": 7, "source": "yam", "vid": "732Bc2387" },
+        { "ep": 8, "source": "yam", "vid": "85Aa7ef14" },
+        { "ep": 9, "source": "yam", "vid": "632Aeda1b" },
+        { "ep": 10, "source": "yam", "vid": "1818E9913" },
+        { "ep": 11, "source": "yam", "vid": "951Cb7466" },
+        { "ep": 12, "source": "yam", "vid": "E453d6db7" },
+        { "ep": 13, "source": "yam", "vid": "649D90b8b" },
+        { "ep": 14, "source": "yam", "vid": "7Cf20e03c" },
+        { "ep": 15, "source": "yam", "vid": "52E9d0c7b" }
+      ]
+    },
+    {
+      "title": "كارثة طبيعية",
+      "episodes": [
+        { "ep": 1, "source": "yam", "vid": "f095e2116" },
+        { "ep": 2, "source": "yam", "vid": "776348b6f" },
+        { "ep": 3, "source": "yam", "vid": "b64d4e186" },
+        { "ep": 4, "source": "yam", "vid": "ea118fa74" },
+        { "ep": 5, "source": "yam", "vid": "c5398962e" },
+        { "ep": 6, "source": "yam", "vid": "2c8774227" },
+        { "ep": 7, "source": "yam", "vid": "Ef6e6e1b3" },
+        { "ep": 8, "source": "yam", "vid": "d53203c18" },
+        { "ep": 9, "source": "yam", "vid": "1474d4344" },
+        { "ep": 10, "source": "yam", "vid": "90e0780d9" }
+      ]
+    }
+  ]
+}

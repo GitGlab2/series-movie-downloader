@@ -1,39 +1,129 @@
-# Series Downloader Agent Rules
+# Series Downloader — Agent Rules
 
-When the user gives a link to a video page on `e.cimalight.co` or `laroza1.lat` (or similar), download it/them following these rules.
+When the user sends **a link** to a video page (`e.cimalight.co`, `yam.ahwaktv.net`, `z1.almeshkah.net`, `laroza1.lat`, or similar), do **everything automatically** — no questions, no explanations requested:
 
-## Detect content type
-- **Series** (`e.cimalight.co/watch.php`): page has a season/episode list → download all episodes.
-- **Movie** (`e.cimalight.co/watch.php`): page is a single film → download the single file.
-- **laroza** (`laroza1.lat/play.php` or `video.php`): series with episodes → download all; single movie → download it.
+1. Detect series vs movie.
+2. Create a desktop folder named after the content.
+3. Download **every episode** of a series.
+4. Download them **fully in parallel**.
+5. Always take the **highest quality available**.
+6. Verify every file, then report in Arabic.
 
-## General rules
-- Download **all episodes** of a series, not just the given one.
-- Download in **parallel** (concurrent), not sequentially.
-- Use the **highest available quality** (on vidspeed: `_o` Original > `_n` Normal > `_l` Low).
-- Name files as: `{Title} - S01E{NN}.mp4` for series, `{Title}.mp4` for movies.
-- Save to: `C:\Users\Islam\Desktop\New folder\downloads\{Title}\`.
-- Reuse cached links/files (resume support).
+## 0) One-command workflow (use this first)
 
-## Workflow by site
-### cimalight.co
-- NOTE: e.cimalight.co is Cloudflare-protected; `curl` may return 403. Use the browser tools (`browser.tabs.open` + `browser.evaluate`) to read pages when blocked.
-- Series: `node "C:\Users\Islam\Desktop\New folder\series_downloader.js" "<url>"` (vidspeed, max 480p).
-- Movie: open `https://e.cimalight.co/downloads.php?vid=<VID>`. This lists download servers. Prefer the `vidspeed.org/d/<code>_<mode>` link (modes: `o`=Original, `n`=Normal, `l`=Low). Then:
-  `node "C:\Users\Islam\Desktop\New folder\vidspeed_download.js" "https://vidspeed.org/d/<code>_o" "<output.mp4>"`
-- Avoid `anafast.org` links — that host is unreachable from this environment.
-- If `downloads.php?vid=<VID>` returns **File not found** (or only anafast), search the site: `https://e.cimalight.co/search.php?keywords=<title>` (open in browser; Cloudflare blocks curl). The same movie often exists under several vids; pick the one whose download page has a working server.
-- Download-server landscape (from cimalight): `vidspeed.org` (works, if the file isn't deleted), `anafast.org` (unreachable), `krakenfiles`/`faster-down`/`mixdrop`/`morencius` (blocked/timeout), `frdl` (often 404), `multiup.io` (mirror list is JS-only).
-- **Vikingfile works** via browser-assisted flow: open `https://vikingfile.com/f/<code>` in the browser; Cloudflare Turnstile auto-passes in ~10s and `#download-link` then holds the direct URL (`https://vikingfile.com/d/<id>/<name>.mp4`). Download it with `curl.exe -L -g -C - -e "https://vikingfile.com/f/<code>"` (GET + Referer required; HEAD returns 403, ranges/206 are fine).
+```
+node G:\series-movie-downloader\auto_download.js "<link>"
+```
+
+`auto_download.js` does the whole pipeline: detect → build queue → fetch links → download everything concurrently → verify → write a report. It is the canonical entry point; the older per-site scripts remain as fallbacks only.
+
+## 1) Output location and naming (mandatory)
+
+- Root: `C:\Users\Islam\Desktop\`
+- One folder per series/movie, named exactly after the content, e.g.
+  - `C:\Users\Islam\Desktop\ميدتيرم\`
+  - `C:\Users\Islam\Desktop\220 يوم\`
+  - `C:\Users\Islam\Desktop\كتالوج\`
+- Do **not** nest under `New folder\downloads` or any generic name; the folder itself is the distinctive name.
+- Files: `{Title} - S01E{NN}.mp4` for series, `{Title}.mp4` for movies.
+- Sanitize only illegal Windows characters (`\ / : * ? " < > |`), never the Arabic title.
+
+## 2) Parallelism (mandatory)
+
+- **Every episode downloads at the same time** — one curl process per episode, no worker cap
+  (`DL_WORKERS=0` means unlimited; the downloader starts all available links at once).
+- Link acquisition is the only serialized step (the host rate-limits the `/d/` endpoint); it runs
+  in its own process (`links_fetcher.js`) and streams links to the downloader while downloads run.
+- Never download sequentially, never wait for one episode to finish before starting the next.
+- Per-episode resume: `.part` files + `curl -C -`; re-running the same command continues where it stopped.
+
+## 3) Quality ladder (mandatory)
+
+- Try modes in order and keep the best: `o` (Original) → `n` (Normal) → `l` (Low).
+- On these mirrors `o` usually returns a "no hash" page (file not stored); then `n` is the highest
+  available. Record the actual mode in the report and never silently downgrade a whole run because of
+  one rate-limited episode (only `o` may be treated as globally unavailable).
+- If a mirror offers better quality than vidspeed (e.g. Vikingfile 1080p ≈ 930 kbps vs vidspeed `n`
+  ≈ 430 kbps), prefer the higher bitrate **only** if it can be verified; otherwise stay on the
+  verified vidspeed `n` copy.
+- Report the real bitrate (kbps) per episode in the final report.
+
+## 4) Detect content type
+
+- **Series**: the page has a season/episode list → download all episodes.
+- **Movie**: single film → download the single file.
+- Sources:
+  - `e.cimalight.co/watch.php?vid=…` → server list on `downloads.php?vid=…`
+  - `yam.ahwaktv.net/watch.php?vid=…` → servers on `see.php?vid=…`
+  - `z1.almeshkah.net/play.php?vid=…` → servers inline on the page
+  - `laroza1.lat/play.php|video.php?vid=…` → `download.php?vid=…`
+
+## 5) Missing episode: fallback + verification (mandatory)
+
+- If an episode is unavailable in the given source (deleted file, no servers, host blocked), search
+  other mirrors for the **same series + same episode number** (`site:<mirror> "الحلقة N"`).
+  `yam.ahwaktv.net` and `z1.almeshkah.net` are the most reliable cross-check sources and are
+  curl-friendly.
+- Never trust a random file. Verify before accepting:
+  1. Page/title matches the same series **and** episode number, otherwise reject.
+  2. Full episode, not a teaser/promo: duration from the file (MP4 `moov/mvhd`, or sum `#EXTINF`).
+     Compare with sibling episodes of the same series; > ~10 % mismatch = suspicious.
+  3. Structurally complete: bytes == `Content-Length`; MP4 `stsz` total ≈ `mdat` size;
+     TS segments start with 0x47 and contain no HTML.
+  4. Size vs duration sanity: MB ≈ kbps × seconds / 8. A 45-min episode at 5–30 MB is fake.
+  5. Reject ad-redirect/parked chains, empty players, dead hosts.
+  6. Prefer the user's source, then reachable mirrors, always the highest quality (`o > n > l`).
+  7. If nothing genuine can be verified → report it as unavailable; never ship filler.
+- Re-verify any replacement episode exactly like the others and state its real quality.
+
+## 6) Verification before reporting (mandatory)
+
+Run `node G:\series-movie-downloader\verify_downloads.js` and check for each file:
+- size == expected `Content-Length`,
+- `ftyp`/`moov`/`mdat` present, `stsz` total ≈ `mdat` size,
+- duration plausible and consistent across the series,
+- bitrate in the expected range.
+
+## 7) Workflow by site
+
+### cimalight.co (`e.cimalight.co`)
+- Cloudflare-protected: `curl` may return 403; use the browser (`browser.tabs.open` + `browser.evaluate`) when blocked.
+- Series: episode list on `watch.php`; download servers on `downloads.php?vid=<VID>`.
+- Prefer the `vidspeed.org/d/<code>_<mode>` link.
+- Avoid `anafast.org` (unreachable). `krakenfiles`/`faster-down`/`mixdrop`/`morencius` are blocked.
+- `frdl.io` is usually "File Not Found"; `multiup.io` is JS-only.
+- **Vikingfile** works browser-assisted: open `https://vikingfile.com/f/<code>`, wait for Turnstile,
+  then read `#download-link`; download with `curl.exe -L -g -C - -e "https://vikingfile.com/f/<code>"`.
+
+### yam.ahwaktv.net
+- `see.php?vid=<VID>` exposes all server iframes including `vidspeed.org/embed-<code>.html`.
+- Best mirror for cross-checking missing cimalight episodes; search: `search.php?keywords=<title>`.
+
+### z1.almeshkah.net
+- `play.php?vid=<VID>` exposes all servers (Vidspeed, Mp4, Rty1, Vidoba, Filemoon, Vidmoly, …).
+- `mp4.okhd.site` and `rty1.film77.xyz` are unreachable here; `vidoba.org`, `filemoon.sx`,
+  `vidmoly.net`, `abstream.to` respond but their download endpoints are usually paywalled/limited.
 
 ### laroza1.lat
-- `node "C:\Users\Islam\Desktop\New folder\laroza_downloader.js" "<url>"`
-- Download page: `https://laroza1.lat/download.php?vid=<VID>` provides direct okprimeone CDN links. Some episodes may lack a link (streaming only) — report those. URLs contain brackets; use curl `-g`. Content may be MP4 despite `.mkv` extension — rename to `.mp4`.
+- `node laroza_downloader.js "<url>"`; download page `download.php?vid=<VID>` gives direct
+  okprimeone CDN links. Some episodes are streaming-only → report them. URLs contain brackets → use
+  `curl -g`. Content may be MP4 despite `.mkv` extension → rename to `.mp4`.
 
-## Technical notes
-- vidspeed direct download flow: GET `https://vidspeed.org/d/<code>_<mode>` for a `hash`, then POST `op=download_orig&id=<code>&mode=<mode>&hash=<hash>`; parse the `.mp4` href. Retry on "Security error1" after 5s. Acquire links sequentially (rate limit), then download in parallel.
-- No ffmpeg/yt-dlp available; rely on curl.exe.
+## 8) Technical notes
+
+- vidspeed flow: GET `https://vidspeeds.org/d/<code>_<mode>` (cookie jar) → parse `name="hash"` →
+  POST `op=download_orig&id=<code>&mode=<mode>&hash=<hash>` → parse the `.mp4` href.
+  `vidspeed.org` now redirects to `vidspeeds.org`, whose DNS answers are unreachable here; bypass
+  with `curl --resolve vidspeeds.org:443:<edge-ip>` (resolve via `vidspeed.org` DNS, e.g.
+  `104.21.78.81` / `172.67.218.155`). Retry on "Security error" with 4–20 s backoff.
+- Rate limiting: the `/d/` endpoint throttles per IP. Pace link acquisition (~7 s between episodes),
+  retry failed links in passes with a growing cooldown (60→240 s), and never mark `n`/`l` globally
+  unavailable from a single failure.
+- Direct CDN links carry `e=43200` (12 h validity) — no need to refresh them mid-download.
+- No ffmpeg/yt-dlp available; rely on `curl.exe` and Node's `fs`.
 
 ## Communication
+
 - Reply in Arabic.
-- Report final file list, folder path, and any unavailable episodes/qualities.
+- Report: folder path, file list (episode, size, duration, bitrate), and any unavailable episodes or
+  quality limitations.
