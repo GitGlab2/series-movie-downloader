@@ -111,18 +111,18 @@ const slug = series.map((s) => s.title.replace(/[^\p{L}\p{N}]+/gu, '_')).join('_
 // one folder on the Desktop for the whole batch; all files go directly inside it
 const batchName = series.length === 1 ? series[0].title : 'مسلسلات';
 const BASE = path.join(DESKTOP, batchName);
+fs.mkdirSync(path.join(BASE, '.state'), { recursive: true });
 const env = {
   ...process.env,
   SERIES_DOWNLOADER_HOME: BASE,
-  FLAT: '1',
-  LINKS_CACHE: `links_${slug}.json`,
-  FETCHER_STATUS: `fetcher_${slug}.json`,
-  RESULTS_FILE: `results_${slug}.json`,
+  LINKS_CACHE: '.state/links_' + slug + '.json',
+  FETCHER_STATUS: '.state/fetcher_' + slug + '.json',
+  RESULTS_FILE: '.state/results_' + slug + '.json',
   DL_WORKERS: process.env.DL_WORKERS || '0',
 };
 
 log(`\n[plan] ${series.length} title(s), ${series.reduce((n, s) => n + s.episodes.length, 0)} file(s)`);
-log(`[plan] output folder: ${BASE}`);
+log(`[plan] output folder: ${BASE} (one sub-folder per title)`);
 log('[plan] downloading everything concurrently (no worker cap)\n');
 
 function run(script) {

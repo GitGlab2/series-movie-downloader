@@ -20,16 +20,22 @@ node G:\series-movie-downloader\auto_download.js "<link>"
 ## 1) Output location and naming (mandatory)
 
 - Root: `C:\Users\Islam\Desktop\`
-- **One folder only** per download batch, directly on the Desktop, named after the content:
-  - one series → `C:\Users\Islam\Desktop\{Title}\` (e.g. `ميدتيرم`)
-  - several series in one request → a single folder holding all of them, e.g.
-    `C:\Users\Islam\Desktop\مسلسلات\`
-- All episode files go **directly inside that one folder** (no per-series sub-folders, no
-  `New folder\downloads` nesting, nothing scattered on the Desktop).
-- Files: `{Title} - S01E{NN}.mp4` for series, `{Title}.mp4` for movies — the series name inside the
-  filename keeps a shared folder unambiguous.
+- **One parent folder on the Desktop**, named after the content, holding everything:
+  - one series → `C:\Users\Islam\Desktop\{Title}\`
+  - several series in one request → `C:\Users\Islam\Desktop\مسلسلات\`
+- Inside that parent folder: **one sub-folder per series/movie**, named after it, e.g.
+  ```
+  Desktop\مسلسلات\
+      ميدتيرم\
+      كتالوج\
+      ورد وشوكولاتة\
+      220 يوم\
+      كارثة طبيعية\
+  ```
+- Nothing scattered directly on the Desktop; no `New folder\downloads` nesting.
+- Files: `{Title} - S01E{NN}.mp4` for series, `{Title}.mp4` for movies.
 - Sanitize only illegal Windows characters (`\ / : * ? " < > |`), never the Arabic title.
-- `multi_downloader.js` uses `FLAT=1` (via `auto_download.js`) to write everything into that folder.
+- Runtime metadata (`links_*.json`, status, results) goes to `<parent>\.state\`, never next to videos.
 
 ## 2) Parallelism (mandatory)
 
