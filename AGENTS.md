@@ -229,6 +229,33 @@ curl.exe -L -g --resolve "<host>:443:104.21.78.81" -A "<UA>" -e "https://yam.ahw
 
 This single trick revived `1vid.xyz` and `mxdrop.click`. Try it before declaring a host dead.
 
+**anafast.org / vidoba.org = the rescue mirrors (same XFileSharing engine as vidspeed).**
+`e.cimalight.co/downloads.php?vid=<vid>` lists, per episode, a whole set of file hosts — the vidspeed
+entry is only one of them. Two of those hosts are alive and reachable and speak the *exact* vidspeed
+flow, so `links_fetcher`-style code works unchanged:
+
+```
+GET  https://anafast.org/d/<code>_<mode>     → <input name="hash" value="<hash>">   (+ "1920x1080, 598.6 MB")
+POST https://anafast.org/d/<code>_<mode>  op=download_orig&id=<code>&mode=<mode>&hash=<hash>
+     → https://afast-store2-lmy.cdnz.quest/v/../<code>_<mode>/<name>.mp4?t=…&e=18000…
+```
+
+- Same for `https://vidoba.org/d/<code>_<mode>` → `vroba-store{1,2}-*.cdnz.quest`.
+- `mode=o` really exists here (1920x1080) on some files, `n` (1024 kbps) on most — much better than
+  vidspeed's 230 KB/s. Always try `o` → `n` → `l`.
+- The first POST usually answers **"Security error"**; that is the normal throttle. Retry 2–5 times
+  with a cookie jar (`-b/-c jar.txt`) and 6–10 s backoff and it goes through. `NOFILE` is permanent,
+  `NOVERSION` means "try the next mode".
+- Codes differ per host! The `watch.php` page embeds `https://anafast.org/embed-<code>.html`, which
+  gives the anafast code even when `downloads.php` doesn't list anafast for that episode.
+- Helper: `%TEMP%\opencode\dlpages\afast2.js <host> <code[,code…]> [modes]` → prints and saves the
+  direct links; `grab.js <jobs.json>` downloads them in parallel with `.part` resume.
+
+**krakenfiles.com** is alive and shows the true filename + size (e.g. `ميدتيرم الحلقة 17 … .mp4`,
+598.61 MB) but the play/download endpoint is on `hs5.krakencloud.net` (157.180.13.217) which this
+network cannot reach, and the POST needs a Cloudflare Turnstile token — treat it as a *metadata*
+source only (it confirms which episode a file is), not a download source.
+
 **mixdrop → direct MP4 (≈1000 kbps, better than vidspeed `n`).**
 `https://mxdrop.click/e/<ref>` (or `mixdrop.ps`) returns a page whose player config is a packed
 `eval(function(p,a,c,k,e,d){…}('…',a,c,'…'.split('|'))`. Unpack it (standard p/a/c/k unpacker, see
