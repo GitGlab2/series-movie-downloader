@@ -217,7 +217,36 @@ node G:\series-movie-downloader\verify_downloads.js "C:\Users\Islam\Desktop\مس
 
 ---
 
-## 10) Pitfalls learned the hard way
+## 10) Extra techniques that work (learned in production)
+
+**Blocked Cloudflare edge ranges.** Several hosts (`1vid.xyz`, `mxdrop.click`, `mixdrop.ps`,
+`vidhideplus.com`, …) resolve to `188.114.96.6` / `188.114.97.6`, which this network cannot reach
+(TCP timeout). Cloudflare serves any hostname from any of its edges, so force a working edge:
+
+```powershell
+curl.exe -L -g --resolve "<host>:443:104.21.78.81" -A "<UA>" -e "https://yam.ahwaktv.net/" "https://<host>/..."
+```
+
+This single trick revived `1vid.xyz` and `mxdrop.click`. Try it before declaring a host dead.
+
+**mixdrop → direct MP4 (≈1000 kbps, better than vidspeed `n`).**
+`https://mxdrop.click/e/<ref>` (or `mixdrop.ps`) returns a page whose player config is a packed
+`eval(function(p,a,c,k,e,d){…}('…',a,c,'…'.split('|'))`. Unpack it (standard p/a/c/k unpacker, see
+`%TEMP%\opencode\dlpages\unpack.js`) and read `wurl` → `//<cdn>.mxcontent.net/v2/<ref>.mp4?s=…`.
+Download it with `curl -L -e https://mixdrop.ps/ -C -`. Verified: `video/mp4`, 206 on ranges.
+
+**1vid → HLS 720p (AES-128).** The embed page's packed JS gives `file: https://…/master.m3u8`
+(720p, ~1.2 Mbps). The media playlist is AES-128 encrypted TS. Only usable if you decrypt
+(Node `crypto`) and concatenate the segments — the result is `.ts`, **not** MP4, so prefer mixdrop.
+
+**Dead ends (verified):** `vidhideplus` → "file expired/deleted"; `hgcloud` → JS loader that
+redirects to `hanerix.com` (timeout); `filemoon.sx` → JS challenge; `uqload.*` → timeout;
+dailymotion id `x9u18z2` → deleted; `vk.com` → DASH/webm only (no muxer); `usersdrive`/`bowfile`
+file hosts → file removed.
+
+---
+
+## 11) Pitfalls learned the hard way
 
 - **Never overwrite an existing link with an error** in `links_*.json`; a transient DNS failure must
   not wipe a good CDN URL (the downloader would lose the episode).
