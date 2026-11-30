@@ -251,6 +251,18 @@ POST https://anafast.org/d/<code>_<mode>  op=download_orig&id=<code>&mode=<mode>
 - Helper: `%TEMP%\opencode\dlpages\afast2.js <host> <code[,code…]> [modes]` → prints and saves the
   direct links; `grab.js <jobs.json>` downloads them in parallel with `.part` resume.
 
+**anafast/vidoba `o` (Original) can be Matroska inside an `.mp4` name.** The 1080p "Original" file is
+often an MKV (first bytes `1a 45 df a3` = EBML, DocType `matroska`) even though the URL ends in
+`.mp4`. `verify_downloads.js` then reports `mdat_ok=null`, 0 min and garbage boxes — that is *not*
+a corrupt download, it is the wrong container. Remux (H.264 + AAC remuxes losslessly):
+
+```powershell
+ffmpeg -y -i "X.mp4" -c copy -movflags +faststart -f mp4 "X.remux.mp4"   # then replace X.mp4
+```
+
+Check the container first: `node %TEMP%\opencode\dlpages\inspect.js "<file>"` prints the real
+top-level boxes; `ffprobe -show_entries stream=codec_name` confirms the codecs.
+
 **krakenfiles.com** is alive and shows the true filename + size (e.g. `ميدتيرم الحلقة 17 … .mp4`,
 598.61 MB) but the play/download endpoint is on `hs5.krakencloud.net` (157.180.13.217) which this
 network cannot reach, and the POST needs a Cloudflare Turnstile token — treat it as a *metadata*
