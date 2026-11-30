@@ -258,6 +258,11 @@ file hosts → file removed.
 - Cloudflare-protected sites may block both `curl` and the browser — do not loop on them; move to
   yam duplicates/other servers.
 - No ffmpeg / yt-dlp: only `curl.exe` + Node `fs`. Do not plan on muxing or HLS→MP4 conversion.
+  **Update:** a static ffmpeg build (essentials) was downloaded to
+  `C:\Users\Islam\AppData\Local\Temp\opencode\ffmpegbin\ffmpeg-9.1-essentials_build\bin\ffmpeg.exe` and is
+  installed and working (v9.1). It can remux HLS/master playlists to MP4 directly, including AES-128
+  (1vid) and `-c copy`. Use it when an HLS source is the only one left (`ffmpeg -i <m3u8> -c copy out.mp4`).
+  Re-download if missing: `curl.exe -L -o ffmpeg.zip https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip` then extract.
 
 ---
 
