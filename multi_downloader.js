@@ -22,6 +22,7 @@ const RESULTS_FILE = path.join(BASE, process.env.RESULTS_FILE || 'multi_results.
 const RAW_WORKERS = parseInt(process.env.DL_WORKERS || '0', 10);
 const WORKERS = RAW_WORKERS > 0 ? RAW_WORKERS : Number.MAX_SAFE_INTEGER; // 0 = all at once
 const FLAT = process.env.FLAT === '1'; // all files directly in BASE (one folder)
+const IDLE_STOP_MS = parseInt(process.env.DL_IDLE_MS || '600000', 10); // stop when nothing moves for this long
 const LINK_TTL = 6 * 60 * 60 * 1000;
 
 function log(...a) { console.log(new Date().toISOString().slice(11, 19), ...a); }
@@ -250,7 +251,7 @@ async function downloadOne(t) {
         return state.get(k).status === 'pending' && cache[k] && cache[k].link;
       });
       if (status && status.done && !haveLink) break;
-      if (!haveLink && Date.now() - lastActivity > 600000) {
+      if (!haveLink && Date.now() - lastActivity > IDLE_STOP_MS) {
         log('no links available and fetcher idle -> stopping');
         break;
       }

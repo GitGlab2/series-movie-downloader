@@ -93,14 +93,29 @@ if (urls.length === 0) {
 }
 
 const series = [];
+const byTitle = new Map();
 for (const url of urls) {
   const site = siteFor(url);
   log(`\n[fetch] ${url}`);
-  const html = fetchPage(url);
-  const parsed = parsePage(html, url, site);
-  if (!parsed) { log('  ! could not parse page'); continue; }
+  let parsed = null;
+  try {
+    const html = fetchPage(url);
+    parsed = parsePage(html, url, site);
+  } catch (e) {
+    log('  ! page failed: ' + String(e.message).split('\n')[0].slice(0, 120));
+  }
+  if (!parsed) { log('  ! could not parse page, skipping'); continue; }
   log(`  title: ${parsed.title} | ${parsed.movie ? 'movie' : parsed.episodes.length + ' episodes'}`);
-  series.push(parsed);
+  const key = parsed.title;
+  if (byTitle.has(key)) {
+    // same series sent twice: merge episode lists, keep the first vid seen per episode
+    const existing = byTitle.get(key);
+    for (const ep of parsed.episodes) if (!existing.episodes.some((x) => x.ep === ep.ep)) existing.episodes.push(ep);
+    existing.episodes.sort((a, b) => a.ep - b.ep);
+  } else {
+    byTitle.set(key, parsed);
+    series.push(parsed);
+  }
 }
 if (!series.length) { console.error('nothing to download'); process.exit(1); }
 
@@ -125,9 +140,9 @@ log(`\n[plan] ${series.length} title(s), ${series.reduce((n, s) => n + s.episode
 log(`[plan] output folder: ${BASE} (one sub-folder per title)`);
 log('[plan] downloading everything concurrently (no worker cap)\n');
 
-function run(script) {
+function run(script, extraEnv = {}) {
   return new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join(ROOT, script), queueFile], { env, stdio: 'inherit' });
+    const child = spawn(process.execPath, [path.join(ROOT, script), queueFile], { env: { ...env, ...extraEnv }, stdio: 'inherit' });
     child.once('close', (code) => resolve(code));
   });
 }
@@ -138,6 +153,10 @@ function run(script) {
   const downloader = run('multi_downloader.js');
   const [fCode, dCode] = await Promise.all([fetcher, downloader]);
   log(`\n[exit] fetcher=${fCode} downloader=${dCode}`);
+
+  // second pass: retry episodes whose CDN request died on a DNS/network flake
+  log('\n[retry] second pass for failed downloads (finished files are skipped)');
+  await run('multi_downloader.js', { DL_IDLE_MS: '120000' });
 
   log('\n[verify]');
   try {

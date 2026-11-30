@@ -27,17 +27,32 @@ function sleep(ms) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0
 function log(...a) { console.log(new Date().toISOString().slice(11, 19), ...a); }
 
 let EDGE_IP = null;
+const HOST_IPS = new Map();
 async function resolveEdge() {
   try {
     const ips = await dns.promises.resolve4('vidspeed.org');
     if (ips && ips.length) EDGE_IP = ips[0];
   } catch (e) { /* fall back to system DNS */ }
   log('vidspeed edge IP:', EDGE_IP || '(system DNS)');
+  if (EDGE_IP) HOST_IPS.set('vidspeeds.org', EDGE_IP);
+  // pin the content sites too: their DNS flakes out while many downloads run
+  for (const h of ['yam.ahwaktv.net', 'e.cimalight.co', 'z1.almeshkah.net']) {
+    try {
+      const ips = await dns.promises.resolve4(h);
+      if (ips && ips.length) HOST_IPS.set(h, ips[0]);
+    } catch (e) { /* ignore */ }
+  }
+  log('pinned hosts:', [...HOST_IPS.entries()].map(([h, ip]) => `${h}=${ip}`).join(', '));
 }
-function resolveArgs(host) { return EDGE_IP ? ['--resolve', `${host}:443:${EDGE_IP}`] : []; }
+function resolveArgs(host) {
+  const ip = HOST_IPS.get(host) || (host === 'vidspeeds.org' ? EDGE_IP : null);
+  return ip ? ['--resolve', `${host}:443:${ip}`] : [];
+}
 function curlText(url, extra = [], host = null, timeout = 60) {
+  let h = host;
+  if (!h) { try { h = new URL(url).hostname; } catch (e) { h = null; } }
   const args = ['-f', '-s', '-S', '-L', '-g', '-A', UA, '-b', JAR, '-c', JAR, '--max-time', String(timeout)];
-  if (host) args.push(...resolveArgs(host));
+  if (h) args.push(...resolveArgs(h));
   args.push(...extra, url);
   return execFileSync('curl.exe', args, { encoding: 'utf8', maxBuffer: 30 * 1024 * 1024 });
 }
@@ -203,6 +218,9 @@ function writeStatus(s) {
           cache[key] = { link: r.link, mode: r.mode, acquiredAt: Date.now(), source: cache[key + '|alt'] ? 'yam' : t.source };
           writeCache(cache);
           log(tag, 'link ready (' + r.mode + ')');
+        } else if (cache[key] && cache[key].link) {
+          // never throw away a link we already have because of a transient failure
+          log(tag, 'kept existing link (retry said:', r.error + ')');
         } else if (PERMANENT.test(r.error)) {
           cache[key] = { error: r.error };
           writeCache(cache);
